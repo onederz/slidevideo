@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>TV photo test</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#369cdf;color:#fff;font:700 24px Arial;overflow:hidden;height:100vh}
+h1{font-size:28px;text-align:center;padding:12px}
+.c{position:absolute;width:23vw;text-align:center}
+.n{font-size:44px;color:#ffe11a}
+.b{position:relative;width:195px;height:234px;margin:14px auto 0}
+.b img,.b canvas,.b svg,.bgi{position:absolute;left:0;top:0;width:195px;height:234px;display:block}
+.f{position:absolute;left:-10px;top:-10px;width:215px;height:254px;background:#fff;border-radius:16px}
+.m{position:absolute;left:0;top:0;width:195px;height:234px;animation:m 3s ease-in-out infinite alternate;will-change:transform}
+@keyframes m{from{transform:translateY(-6px) rotate(-5deg)}to{transform:translateY(6px) rotate(5deg)}}
+</style></head><body>
+<h1>TV PHOTO TEST - take one photo of this whole screen</h1>
+<script src="assets/cards4.js?v=4"></script>
+<script>
+(function () {
+  var c = {img:'koh-rong', name:'KOH RONG', w:312, h:372, tag:[14,282,238,0]}, data = window.CARD_DATA[c.img];
+  function start(im) {
+    var flat = window.composeCard(c, im), url = flat.toDataURL('image/png');
+    function photo() { var v = document.createElement('canvas'); v.width = 390; v.height = 468; v.getContext('2d').drawImage(im, 0, 0, 390, 468); return v; }
+    var F = '<div class="f"></div>', I = '<img alt="" src="' + data + '">', S = '<img alt="" src="' + url + '">';
+    var tests = [
+      ['photo, still', I], ['frame + photo, still', F + I], ['photo, moving', '<div class="m">' + I + '</div>'], ['frame + photo, moving', '<div class="m">' + F + I + '</div>'],
+      ['one picture, moving', '<div class="m">' + S + '</div>'], ['one canvas, moving', '<div class="m"></div>', flat],
+      ['background, moving', '<div class="m"><div class="bgi" style="background:url(' + data + ') 0 0/100% 100%"></div></div>'],
+      ['SVG, moving', '<div class="m"><svg viewBox="0 0 195 234"><image width="195" height="234" preserveAspectRatio="none" href="' + data + '"/></svg></div>']
+    ];
+    tests.forEach(function (t, i) {
+      var d = document.createElement('div'); d.className = 'c';
+      d.style.left = 2 + (i % 4) * 24.3 + 'vw'; d.style.top = 58 + Math.floor(i / 4) * 390 + 'px';
+      d.innerHTML = '<span class="n">' + (i + 1) + '</span> ' + t[0] + '<div class="b">' + t[1] + '</div>';
+      if (t[2]) d.querySelector('.m').appendChild(t[2]);
+      document.body.appendChild(d);
+    });
+  }
+  var im = new Image();
+  im.onload = function () { var go = function () { start(im); }; document.fonts.load('40px "Bebas Neue"').then(go, go); };
+  im.src = data;
+})();
+</script></body></html>

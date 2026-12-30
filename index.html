@@ -63,11 +63,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#369cdf;cursor:none}
 .focus{position:absolute;left:0;top:0;width:100%;height:100%;transition:transform .9s cubic-bezier(.3,1.35,.5,1)}
 .float{position:absolute;left:0;top:0;width:100%;height:100%;animation:float 5s ease-in-out infinite alternate}
 @keyframes float{from{transform:translateY(-6px) rotate(-1deg)}to{transform:translateY(7px) rotate(1deg)}}
-.frame{position:absolute;left:0;top:0;width:100%;height:100%;background:#fff;border-radius:20px;box-shadow:0 10px 26px rgba(8,45,80,.4)}
-/* Photos are painted onto a <canvas>: an <img> inside these moving cards stayed blank on the TV. */
-.photo{position:absolute;left:10px;top:10px;display:block}
-.tag{position:absolute;background:#fff;border-radius:12px;color:#1583a8;text-align:center;
-  font:400 41px/39px "Bebas Neue","Arial Narrow",Arial,sans-serif;letter-spacing:1px;-webkit-text-stroke:.9px #1583a8;white-space:nowrap;padding:11px 0 6px}
+/* Each card is one flat picture, see composeCard in assets/cards4.js */
+.flat{position:absolute;left:-30px;top:-30px;display:block}
 
 /* ---------- tickets ---------- */
 .ticket,.ticket div,.fall,.fall div{position:absolute}
@@ -128,16 +125,16 @@ html,body{width:100%;height:100%;overflow:hidden;background:#369cdf;cursor:none}
   <div id="hint">Click or press OK for full screen</div>
 </div>
 
-<script src="assets/cards.js?v=3"></script>
+<script src="assets/cards4.js?v=4"></script>
 <script>
 (function () {
-  var VERSION = 'v3';
+  var VERSION = 'v4';
   /* ===== SETTINGS you can change ===== */
   var LOOP_SECONDS = 32;       // entrance animation replays after this long
   var SPOTLIGHT_SECONDS = 4.5; // how long each photo card is enlarged
   var UPDATE_MINUTES = 10;     // how often the TV checks GitHub for a new version
 
-  // x,y = centre of card; r = tilt; photos are in assets/cards.js;
+  // x,y = centre of card; r = tilt; photos are in assets/cards4.js;
   // tag = [left, top, width, tilt]; to = [move x, move y] when enlarged
   var CARDS = [
     {img:'koh-rong', name:'KOH RONG', x:146, y:552, w:312, h:372, r:9.5, tag:[14,282,238,0], to:[95,-20], side:'left', d:1.0},
@@ -193,31 +190,34 @@ html,body{width:100%;height:100%;overflow:hidden;background:#369cdf;cursor:none}
     return '<div class="card" style="left:' + (c.x - c.w / 2) + 'px;top:' + (c.y - c.h / 2) + 'px;width:' + c.w + 'px;height:' + c.h + 'px">' +
       '<div class="in ' + c.side + '" style="width:100%;height:100%;animation-delay:' + c.d + 's">' +
       '<div class="focus" style="transform:rotate(' + c.r + 'deg)"><div class="float" style="animation-delay:-' + i * 1.7 + 's">' +
-      '<div class="frame"></div><canvas class="photo" width="' + Math.round((c.w - 20) * 1.5) + '" height="' + Math.round((c.h - 20) * 1.5) + '" style="width:' + (c.w - 20) + 'px;height:' + (c.h - 20) + 'px"></canvas>' +
-      '<div class="tag" style="left:' + t[0] + 'px;top:' + t[1] + 'px;width:' + t[2] + 'px;transform:rotate(' + t[3] + 'deg)">' + c.name + '</div>' +
       '</div></div></div></div>';
   }).join('');
-  // Paint every photo before the animation starts. If the built-in copy fails, try the file.
+  var fonts = document.fonts && document.fonts.load ? Promise.race([
+    Promise.all([document.fonts.load('italic 40px "Changa One"', 'GET10%'), document.fonts.load('40px "Bebas Neue"'), document.fonts.load('700 40px Arimo')]).catch(function () {}),
+    new Promise(function (r) { setTimeout(r, 5000); })
+  ]) : Promise.resolve();
+  // Build every card picture before the animation starts. If the built-in copy fails, try the file.
   var state = {};
-  var painted = Promise.all(CARDS.map(function (c, i) {
+  var painted = fonts.then(function () { return Promise.all(CARDS.map(function (c, i) {
     return new Promise(function (done) {
-      var cv = document.querySelectorAll('canvas.photo')[i], im = new Image(), tries = 0;
+      var im = new Image(), tries = 0;
       var file = 'assets/card-' + c.img + '.jpg?v=3', data = window.CARD_DATA && window.CARD_DATA[c.img];
       state[c.img] = 'loading';
       im.onload = function () {
         try {
-          var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 2, 2, cv.width - 4, cv.height - 4);
-          var p = ''; try { p = [].slice.call(g.getImageData(cv.width / 2, cv.height / 2, 1, 1).data).join(','); } catch (e) { p = '?'; }
-          state[c.img] = 'painted ' + im.naturalWidth + 'x' + im.naturalHeight + ' pixel ' + p;
-        } catch (e) { state[c.img] = 'paint error ' + e; }
-        done();
+          var el = document.createElement('img');
+          el.className = 'flat'; el.alt = ''; el.width = c.w + 60; el.height = c.h + 60; el.decoding = 'sync';
+          el.onload = function () { state[c.img] = 'card ready ' + el.naturalWidth + 'x' + el.naturalHeight; document.querySelectorAll('.float')[i].appendChild(el); done(); };
+          el.onerror = function () { state[c.img] = 'CARD FAILED'; done(); };
+          el.src = window.composeCard(c, im).toDataURL('image/png');
+        } catch (e) { state[c.img] = 'paint error ' + e; done(); }
       };
       im.onerror = function () {
         if (!tries++ && data) { state[c.img] = 'trying file'; im.src = file; } else { state[c.img] = 'LOAD FAILED'; done(); }
       };
       im.src = data || file;
     });
-  }));
+  })); });
   $('hint').innerHTML += ' &middot; ' + VERSION;
   // Check screen: open the page with ?debug at the end of the address.
   if (/debug/.test(location.search)) {
@@ -302,9 +302,6 @@ html,body{width:100%;height:100%;overflow:hidden;background:#369cdf;cursor:none}
   // Wait for fonts and photos, but never longer than 8 seconds.
   setTimeout(start, 8000);
   var loaded = new Promise(function (r) { if (document.readyState === 'complete') r(); else window.addEventListener('load', r); });
-  var fonts = document.fonts && document.fonts.load ? Promise.all([
-    document.fonts.load('italic 40px "Changa One"', 'GET10%'), document.fonts.load('40px "Bebas Neue"'), document.fonts.load('700 40px Arimo')
-  ]).catch(function () {}) : null;
   Promise.all([loaded, fonts, painted]).then(start);
 
   /* ----- click, tap or OK/Enter = full screen (browsers do not allow it without a press) ----- */
